@@ -1,0 +1,441 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'tandonsoumya5@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isNonEmptyString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // 3. Entity Validation Blueprints (Synchronized with firebase-blueprint.json)
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isNonEmptyString(data.email, 3, 160) &&
+        isNonEmptyString(data.displayName, 1, 100) &&
+        data.role in ['admin', 'advisor', 'viewer'] &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt']) &&
+        isValidId(data.uid) &&
+        isNonEmptyString(data.email, 3, 160) &&
+        isOptionalString(data, 'displayName', 100) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['fullName', 'mobile', 'email', 'primaryService', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['fullName', 'mobile', 'email', 'city', 'notes', 'primaryService', 'createdAt', 'updatedAt']) &&
+        isNonEmptyString(data.fullName, 2, 120) &&
+        isNonEmptyString(data.mobile, 7, 20) &&
+        data.mobile.matches('^[0-9+\\-\\s()]{7,20}$') &&
+        isNonEmptyString(data.email, 3, 160) &&
+        isOptionalString(data, 'city', 100) &&
+        isOptionalString(data, 'notes', 2000) &&
+        data.primaryService in ['life', 'motor', 'both'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll(['serviceType', 'fullName', 'mobile', 'email', 'status', 'requirement', 'consentAccepted', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'serviceType', 'fullName', 'mobile', 'email', 'status', 'assignedTo',
+          'dob', 'occupation', 'desiredCoverage', 'preferredCallbackTime',
+          'vehicleCategory', 'vehicleMake', 'vehicleModel', 'manufacturingYear',
+          'registrationNumber', 'existingPolicyStatus', 'renewalDate',
+          'requirement', 'consentAccepted', 'sourcePage', 'createdAt', 'updatedAt'
+        ]) &&
+        data.serviceType in ['life', 'motor'] &&
+        isNonEmptyString(data.fullName, 2, 120) &&
+        isNonEmptyString(data.mobile, 7, 20) &&
+        data.mobile.matches('^[0-9+\\-\\s()]{7,20}$') &&
+        isNonEmptyString(data.email, 3, 160) &&
+        data.status in ['new', 'contacted', 'follow_up', 'converted', 'closed'] &&
+        isOptionalString(data, 'assignedTo', 120) &&
+        isOptionalString(data, 'dob', 32) &&
+        isOptionalString(data, 'occupation', 120) &&
+        isOptionalString(data, 'desiredCoverage', 80) &&
+        isOptionalString(data, 'preferredCallbackTime', 80) &&
+        isOptionalString(data, 'vehicleCategory', 60) &&
+        isOptionalString(data, 'vehicleMake', 80) &&
+        isOptionalString(data, 'vehicleModel', 80) &&
+        isOptionalString(data, 'manufacturingYear', 10) &&
+        isOptionalString(data, 'registrationNumber', 32) &&
+        isOptionalString(data, 'existingPolicyStatus', 60) &&
+        isOptionalString(data, 'renewalDate', 32) &&
+        isNonEmptyString(data.requirement, 5, 2000) &&
+        data.consentAccepted is bool &&
+        isOptionalString(data, 'sourcePage', 100) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLeadNote(data) {
+      return data.keys().hasAll(['leadId', 'authorUid', 'authorName', 'note', 'createdAt']) &&
+        data.keys().hasOnly(['leadId', 'authorUid', 'authorName', 'note', 'createdAt']) &&
+        isValidId(data.leadId) &&
+        isValidId(data.authorUid) &&
+        isNonEmptyString(data.authorName, 1, 120) &&
+        isNonEmptyString(data.note, 1, 2000) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFollowUp(data) {
+      return data.keys().hasAll(['leadId', 'leadName', 'leadMobile', 'serviceType', 'scheduledAt', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['leadId', 'leadName', 'leadMobile', 'serviceType', 'scheduledAt', 'status', 'notes', 'assignedTo', 'createdAt', 'updatedAt']) &&
+        isValidId(data.leadId) &&
+        isNonEmptyString(data.leadName, 1, 120) &&
+        isNonEmptyString(data.leadMobile, 7, 20) &&
+        data.serviceType in ['life', 'motor'] &&
+        isNonEmptyString(data.scheduledAt, 4, 64) &&
+        data.status in ['pending', 'completed', 'cancelled'] &&
+        isOptionalString(data, 'notes', 1000) &&
+        isOptionalString(data, 'assignedTo', 120) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidService(data) {
+      return data.keys().hasAll(['slug', 'title', 'summary', 'active', 'order', 'updatedAt']) &&
+        data.keys().hasOnly(['slug', 'title', 'summary', 'active', 'order', 'updatedAt']) &&
+        isNonEmptyString(data.slug, 2, 60) &&
+        data.slug.matches('^[a-z0-9\\-]+$') &&
+        isNonEmptyString(data.title, 2, 120) &&
+        isNonEmptyString(data.summary, 10, 600) &&
+        data.active is bool &&
+        data.order is number &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBlog(data) {
+      return data.keys().hasAll(['slug', 'title', 'excerpt', 'content', 'categorySlug', 'categoryName', 'tags', 'authorName', 'published', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'slug', 'title', 'excerpt', 'content', 'categorySlug', 'categoryName',
+          'tags', 'featuredImage', 'imageAlt', 'metaTitle', 'metaDescription',
+          'authorName', 'published', 'publishedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isNonEmptyString(data.slug, 2, 160) &&
+        data.slug.matches('^[a-z0-9\\-]+$') &&
+        isNonEmptyString(data.title, 3, 180) &&
+        isNonEmptyString(data.excerpt, 10, 400) &&
+        isNonEmptyString(data.content, 20, 25000) &&
+        isNonEmptyString(data.categorySlug, 2, 80) &&
+        isNonEmptyString(data.categoryName, 2, 80) &&
+        data.tags is list &&
+        data.tags.size() <= 10 &&
+        (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 40)) &&
+        isOptionalString(data, 'featuredImage', 500) &&
+        isOptionalString(data, 'imageAlt', 200) &&
+        isOptionalString(data, 'metaTitle', 120) &&
+        isOptionalString(data, 'metaDescription', 220) &&
+        isNonEmptyString(data.authorName, 2, 100) &&
+        data.published is bool &&
+        isOptionalString(data, 'publishedAt', 64) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBlogCategory(data) {
+      return data.keys().hasAll(['slug', 'name', 'createdAt']) &&
+        data.keys().hasOnly(['slug', 'name', 'description', 'createdAt']) &&
+        isNonEmptyString(data.slug, 2, 80) &&
+        data.slug.matches('^[a-z0-9\\-]+$') &&
+        isNonEmptyString(data.name, 2, 80) &&
+        isOptionalString(data, 'description', 300) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['fullName', 'mobile', 'email', 'requiredService', 'message', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['fullName', 'mobile', 'email', 'requiredService', 'message', 'status', 'createdAt']) &&
+        isNonEmptyString(data.fullName, 2, 120) &&
+        isNonEmptyString(data.mobile, 7, 20) &&
+        data.mobile.matches('^[0-9+\\-\\s()]{7,20}$') &&
+        isNonEmptyString(data.email, 3, 160) &&
+        data.requiredService in ['Life Insurance', 'Motor Insurance', 'General Enquiry'] &&
+        isNonEmptyString(data.message, 5, 2000) &&
+        data.status in ['new', 'replied', 'archived'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['type', 'title', 'message', 'relatedId', 'read', 'createdAt']) &&
+        data.keys().hasOnly(['type', 'title', 'message', 'relatedId', 'read', 'createdAt']) &&
+        data.type in ['new_lead', 'new_contact', 'follow_up_due'] &&
+        isNonEmptyString(data.title, 2, 140) &&
+        isNonEmptyString(data.message, 2, 400) &&
+        isValidId(data.relatedId) &&
+        data.read is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'createdAt']) &&
+        data.keys().hasOnly(['actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'details', 'createdAt']) &&
+        isValidId(data.actorUid) &&
+        isNonEmptyString(data.actorEmail, 3, 160) &&
+        isNonEmptyString(data.action, 2, 100) &&
+        isNonEmptyString(data.targetType, 2, 60) &&
+        isNonEmptyString(data.targetId, 1, 128) &&
+        isOptionalString(data, 'details', 500) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidWebsiteSettings(data) {
+      return data.keys().hasAll(['businessName', 'tagline', 'phone', 'whatsappNumber', 'whatsappDefaultMessage', 'email', 'address', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'businessName', 'tagline', 'logoUrl', 'phone', 'whatsappNumber',
+          'whatsappDefaultMessage', 'email', 'address', 'officeHours',
+          'facebookUrl', 'linkedinUrl', 'instagramUrl', 'gaMeasurementId', 'updatedAt'
+        ]) &&
+        isNonEmptyString(data.businessName, 2, 120) &&
+        isNonEmptyString(data.tagline, 0, 160) &&
+        isOptionalString(data, 'logoUrl', 500) &&
+        isNonEmptyString(data.phone, 2, 40) &&
+        isNonEmptyString(data.whatsappNumber, 2, 30) &&
+        isNonEmptyString(data.whatsappDefaultMessage, 2, 300) &&
+        isNonEmptyString(data.email, 3, 160) &&
+        isNonEmptyString(data.address, 2, 300) &&
+        isOptionalString(data, 'officeHours', 120) &&
+        isOptionalString(data, 'facebookUrl', 300) &&
+        isOptionalString(data, 'linkedinUrl', 300) &&
+        isOptionalString(data, 'instagramUrl', 300) &&
+        isOptionalString(data, 'gaMeasurementId', 40) &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    // Startup connection validation document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Users (PII isolated to owner or admin; role immutable to non-admins)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == userId));
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isAdmin() && isValidUser(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isAdmin() && isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'active', 'updatedAt']);
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Admins (Authoritative admin registry)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == adminId));
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isAdmin() && isValidAdmin(incoming()) &&
+        incoming().uid == adminId && incoming().createdAt == request.time;
+      allow update, delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // Customers (Admin-only PII)
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(customerId) && isAdmin() && isValidCustomer(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(customerId) && isAdmin() && isValidCustomer(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'mobile', 'email', 'city', 'notes', 'primaryService', 'updatedAt']);
+      allow delete: if isValidId(customerId) && isAdmin();
+    }
+
+    // Leads (Public create with strict validation; Admin-only read/update/delete)
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(leadId) && isValidLead(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (incoming().status == 'new' && incoming().consentAccepted == true && !('assignedTo' in incoming())));
+      allow update: if isValidId(leadId) && isAdmin() && isValidLead(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'assignedTo', 'fullName', 'mobile', 'email',
+          'dob', 'occupation', 'desiredCoverage', 'preferredCallbackTime',
+          'vehicleCategory', 'vehicleMake', 'vehicleModel', 'manufacturingYear',
+          'registrationNumber', 'existingPolicyStatus', 'renewalDate',
+          'requirement', 'updatedAt'
+        ]);
+      allow delete: if isValidId(leadId) && isAdmin();
+    }
+
+    // Lead Notes (Admin-only; enforces parent lead exists)
+    match /leadNotes/{noteId} {
+      allow get: if isValidId(noteId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(noteId) && isAdmin() && isValidLeadNote(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/leads/$(incoming().leadId));
+      allow update: if false;
+      allow delete: if isValidId(noteId) && isAdmin();
+    }
+
+    // Follow-Ups (Admin-only; enforces parent lead exists)
+    match /followUps/{followUpId} {
+      allow get: if isValidId(followUpId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(followUpId) && isAdmin() && isValidFollowUp(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/leads/$(incoming().leadId));
+      allow update: if isValidId(followUpId) && isAdmin() && isValidFollowUp(incoming()) &&
+        incoming().leadId == existing().leadId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['scheduledAt', 'status', 'notes', 'assignedTo', 'updatedAt']);
+      allow delete: if isValidId(followUpId) && isAdmin();
+    }
+
+    // Services (Public read, Admin write)
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if true;
+      allow create: if isValidId(serviceId) && isAdmin() && isValidService(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(serviceId) && isAdmin() && isValidService(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'title', 'summary', 'active', 'order', 'updatedAt']);
+      allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    // Blogs (Public reads restricted to published == true; Admin full access)
+    match /blogs/{blogId} {
+      allow get: if isValidId(blogId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(blogId) && isAdmin() && isValidBlog(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(blogId) && isAdmin() && isValidBlog(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'title', 'excerpt', 'content', 'categorySlug', 'categoryName',
+          'tags', 'featuredImage', 'imageAlt', 'metaTitle', 'metaDescription',
+          'authorName', 'published', 'publishedAt', 'updatedAt'
+        ]);
+      allow delete: if isValidId(blogId) && isAdmin();
+    }
+
+    // Blog Categories (Public read, Admin write)
+    match /blogCategories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create: if isValidId(categoryId) && isAdmin() && isValidBlogCategory(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(categoryId) && isAdmin() && isValidBlogCategory(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'name', 'description']);
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    // Contact Messages (Public create with status == 'new'; Admin read/update/delete)
+    match /contactMessages/{messageId} {
+      allow get: if isValidId(messageId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(messageId) && isValidContactMessage(incoming()) &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(messageId) && isAdmin() && isValidContactMessage(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    // Notifications (Atomic create paired with Lead or ContactMessage; Admin read/update/delete)
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(notificationId) && isValidNotification(incoming()) &&
+        incoming().read == false &&
+        incoming().createdAt == request.time &&
+        (
+          isAdmin() ||
+          (incoming().type == 'new_lead' && existsAfter(/databases/$(database)/documents/leads/$(incoming().relatedId))) ||
+          (incoming().type == 'new_contact' && existsAfter(/databases/$(database)/documents/contactMessages/$(incoming().relatedId)))
+        );
+      allow update: if isValidId(notificationId) && isAdmin() && isValidNotification(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+
+    // Activity Logs (Admin create & read only; immutable)
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidActivityLog(incoming()) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Website Settings (Public read for branding/contact; Admin write)
+    match /websiteSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create: if isValidId(settingId) && isAdmin() && isValidWebsiteSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && isAdmin() && isValidWebsiteSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'businessName', 'tagline', 'logoUrl', 'phone', 'whatsappNumber',
+          'whatsappDefaultMessage', 'email', 'address', 'officeHours',
+          'facebookUrl', 'linkedinUrl', 'instagramUrl', 'gaMeasurementId', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

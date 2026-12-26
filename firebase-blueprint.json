@@ -1,0 +1,239 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated staff or admin profile with isolated role governance.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["admin", "advisor", "viewer"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Authoritative admin registry keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Customer profile managed by admins in the CRM.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "mobile": { "type": "string", "minLength": 7, "maxLength": 20, "pattern": "^[0-9+\\-\\s()]{7,20}$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "city": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "primaryService": { "type": "string", "enum": ["life", "motor", "both"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "mobile", "email", "primaryService", "createdAt", "updatedAt"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Life or Motor insurance enquiry submitted from public forms or created by admin.",
+      "type": "object",
+      "properties": {
+        "serviceType": { "type": "string", "enum": ["life", "motor"] },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "mobile": { "type": "string", "minLength": 7, "maxLength": 20, "pattern": "^[0-9+\\-\\s()]{7,20}$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["new", "contacted", "follow_up", "converted", "closed"] },
+        "assignedTo": { "type": "string", "maxLength": 120 },
+        "dob": { "type": "string", "maxLength": 32 },
+        "occupation": { "type": "string", "maxLength": 120 },
+        "desiredCoverage": { "type": "string", "maxLength": 80 },
+        "preferredCallbackTime": { "type": "string", "maxLength": 80 },
+        "vehicleCategory": { "type": "string", "maxLength": 60 },
+        "vehicleMake": { "type": "string", "maxLength": 80 },
+        "vehicleModel": { "type": "string", "maxLength": 80 },
+        "manufacturingYear": { "type": "string", "maxLength": 10 },
+        "registrationNumber": { "type": "string", "maxLength": 32 },
+        "existingPolicyStatus": { "type": "string", "maxLength": 60 },
+        "renewalDate": { "type": "string", "maxLength": 32 },
+        "requirement": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "consentAccepted": { "type": "boolean" },
+        "sourcePage": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceType", "fullName", "mobile", "email", "status", "requirement", "consentAccepted", "createdAt", "updatedAt"]
+    },
+    "LeadNote": {
+      "title": "LeadNote",
+      "description": "Internal CRM note attached to a specific lead.",
+      "type": "object",
+      "properties": {
+        "leadId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "note": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["leadId", "authorUid", "authorName", "note", "createdAt"]
+    },
+    "FollowUp": {
+      "title": "FollowUp",
+      "description": "Scheduled callback or follow-up task linked to a lead.",
+      "type": "object",
+      "properties": {
+        "leadId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "leadName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "leadMobile": { "type": "string", "minLength": 7, "maxLength": 20 },
+        "serviceType": { "type": "string", "enum": ["life", "motor"] },
+        "scheduledAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["pending", "completed", "cancelled"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "assignedTo": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["leadId", "leadName", "leadMobile", "serviceType", "scheduledAt", "status", "createdAt", "updatedAt"]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Core insurance service catalog item (Life Insurance or Motor Insurance).",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 60, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "summary": { "type": "string", "minLength": 10, "maxLength": 600 },
+        "active": { "type": "boolean" },
+        "order": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "title", "summary", "active", "order", "updatedAt"]
+    },
+    "Blog": {
+      "title": "Blog",
+      "description": "SEO-enabled educational article on life or motor insurance.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 160, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "excerpt": { "type": "string", "minLength": 10, "maxLength": 400 },
+        "content": { "type": "string", "minLength": 20, "maxLength": 25000 },
+        "categorySlug": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "categoryName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "tags": { "type": "array" },
+        "featuredImage": { "type": "string", "maxLength": 500 },
+        "imageAlt": { "type": "string", "maxLength": 200 },
+        "metaTitle": { "type": "string", "maxLength": 120 },
+        "metaDescription": { "type": "string", "maxLength": 220 },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "published": { "type": "boolean" },
+        "publishedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "title", "excerpt", "content", "categorySlug", "categoryName", "tags", "authorName", "published", "createdAt", "updatedAt"]
+    },
+    "BlogCategory": {
+      "title": "BlogCategory",
+      "description": "Blog taxonomy category.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "name", "createdAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "General enquiry submitted from the Contact Us page.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "mobile": { "type": "string", "minLength": 7, "maxLength": 20, "pattern": "^[0-9+\\-\\s()]{7,20}$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "requiredService": { "type": "string", "enum": ["Life Insurance", "Motor Insurance", "General Enquiry"] },
+        "message": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["new", "replied", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "mobile", "email", "requiredService", "message", "status", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Admin alert tied atomically to a newly created lead or contact message.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["new_lead", "new_contact", "follow_up_due"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "relatedId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "title", "message", "relatedId", "read", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable admin audit log entry.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "targetType": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "action", "targetType", "targetId", "createdAt"]
+    },
+    "WebsiteSettings": {
+      "title": "WebsiteSettings",
+      "description": "Configurable public business contact details, WhatsApp number, and branding.",
+      "type": "object",
+      "properties": {
+        "businessName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "tagline": { "type": "string", "maxLength": 160 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "whatsappDefaultMessage": { "type": "string", "maxLength": 300 },
+        "email": { "type": "string", "maxLength": 160 },
+        "address": { "type": "string", "maxLength": 300 },
+        "officeHours": { "type": "string", "maxLength": 120 },
+        "facebookUrl": { "type": "string", "maxLength": 300 },
+        "linkedinUrl": { "type": "string", "maxLength": 300 },
+        "instagramUrl": { "type": "string", "maxLength": 300 },
+        "gaMeasurementId": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessName", "tagline", "phone", "whatsappNumber", "whatsappDefaultMessage", "email", "address", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/User" }, "description": "Staff and admin user records." },
+    "/admins/{adminId}": { "schema": { "$ref": "#/entities/Admin" }, "description": "Authoritative admin allowlist." },
+    "/customers/{customerId}": { "schema": { "$ref": "#/entities/Customer" }, "description": "Customer directory." },
+    "/leads/{leadId}": { "schema": { "$ref": "#/entities/Lead" }, "description": "Life and Motor insurance leads." },
+    "/leadNotes/{noteId}": { "schema": { "$ref": "#/entities/LeadNote" }, "description": "Internal CRM notes for leads." },
+    "/followUps/{followUpId}": { "schema": { "$ref": "#/entities/FollowUp" }, "description": "Scheduled follow-up tasks." },
+    "/services/{serviceId}": { "schema": { "$ref": "#/entities/Service" }, "description": "Service catalog entries." },
+    "/blogs/{blogId}": { "schema": { "$ref": "#/entities/Blog" }, "description": "Published and draft blog posts." },
+    "/blogCategories/{categoryId}": { "schema": { "$ref": "#/entities/BlogCategory" }, "description": "Blog categories." },
+    "/contactMessages/{messageId}": { "schema": { "$ref": "#/entities/ContactMessage" }, "description": "Contact page submissions." },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "Admin notifications." },
+    "/activityLogs/{logId}": { "schema": { "$ref": "#/entities/ActivityLog" }, "description": "Immutable admin audit log." },
+    "/websiteSettings/{settingId}": { "schema": { "$ref": "#/entities/WebsiteSettings" }, "description": "Website configuration singleton." }
+  }
+}

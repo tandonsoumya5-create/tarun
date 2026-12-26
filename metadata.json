@@ -1,0 +1,6 @@
+{
+  "name": "Tandon Finance & Insurance",
+  "description": "Life insurance and motor insurance guidance, enquiry portal, lead CRM, and educational blog for Tandon Finance & Insurance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
